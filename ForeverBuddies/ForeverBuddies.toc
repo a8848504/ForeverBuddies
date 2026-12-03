@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: 小伙伴组队
+## Notes: 同服同阵营的角色频道、在线名单和组队邀请
+## Version: 0.1.0
+## IconTexture: Interface\Icons\INV_Misc_GroupLooking
+## AddonCompartmentFunc: ForeverBuddies_Toggle
+
+Room.lua
+Core.lua
+Panel.lua
