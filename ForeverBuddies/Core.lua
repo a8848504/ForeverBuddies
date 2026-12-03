@@ -1,13 +1,36 @@
 local _, addon = ...
-local room = addon.room
-local key = room:lower()
+local room, key
 local joinTime, joinError, attachedNumber
+
+function addon.SetRoom(name, password)
+    if room == name and addon.password == password then return end
+    local previous = room
+    room, key = name, name:lower()
+    addon.room, addon.password = name, password
+    attachedNumber, joinTime, joinError = nil, nil, nil
+    if previous then
+        local number, channelName = GetChannelName(previous)
+        if number and number > 0 then
+            if DEFAULT_CHAT_FRAME:ContainsChannel(channelName) then
+                DEFAULT_CHAT_FRAME:RemoveChannel(channelName)
+            end
+            LeaveChannelByName(previous)
+            if previous == name then
+                C_Timer.After(1, function()
+                    if room == name and not joinError then addon.Join() end
+                end)
+            end
+        end
+        addon.ClearRoomChat()
+    end
+end
 
 local function readable(value)
     return not issecretvalue or not issecretvalue(value)
 end
 
 function addon.ChannelNumber()
+    if not room then return end
     local number, name = GetChannelName(room)
     if number and number > 0 and name and name:lower() == key then
         return number
@@ -15,7 +38,7 @@ function addon.ChannelNumber()
 end
 
 function addon.Join()
-    if addon.ChannelNumber() or (joinTime and GetTime() - joinTime < 5) then return end
+    if not room or addon.ChannelNumber() or (joinTime and GetTime() - joinTime < 5) then return end
     joinTime = GetTime()
     joinError = nil
     -- 临时频道跟随游戏会话，每次登录由插件重新加入。
@@ -34,6 +57,7 @@ end
 
 function addon.Roster()
     local members = {}
+    if not room then return members, "点击「小队设置」填写代号和口令。" end
     local number = addon.ChannelNumber()
     if not number then
         if joinError then return members, joinError end
@@ -124,7 +148,7 @@ local function attachChat()
 end
 
 local noticeText = {
-    WRONG_PASSWORD = "频道口令不符，请确认大家装的是同一份插件。",
+    WRONG_PASSWORD = "频道口令不符，请点击「小队设置」修改。",
     BANNED = "当前角色已被该频道封禁。",
     THROTTLED = "操作太频繁，请稍后刷新。",
 }
@@ -138,7 +162,7 @@ events:SetScript("OnEvent", function(_, event, ...)
                 if not joinError then addon.Join() end
                 attachChat()
             end)
-            print("|cff80d7bd[小伙伴组队]|r 输入 /xbdy 打开在线名单。")
+            print("|cff80d7bd[小伙伴组队]|r 点击小地图旁的伙伴图标打开面板。")
         end
     elseif event == "CHAT_MSG_CHANNEL" or event == "CHAT_MSG_CHANNEL_NOTICE" then
         local message, sender, _, _, _, _, _, _, baseName = ...

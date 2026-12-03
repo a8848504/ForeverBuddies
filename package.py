@@ -19,22 +19,26 @@ def new_room():
 
 
 def main():
-    parser = argparse.ArgumentParser(description="生成一份供小伙伴共同使用的插件包")
+    parser = argparse.ArgumentParser(description="生成小伙伴组队插件安装包")
+    parser.add_argument("--public", action="store_true", help="生成游戏内设置小队的公开包")
     parser.add_argument("output", nargs="?", type=Path, default=Path("ForeverBuddies.zip"))
-    output = parser.parse_args().output
+    args = parser.parse_args()
+    output = args.output
     addon = Path(__file__).resolve().parent / "ForeverBuddies"
-    config = addon / "Room.lua"
-    room = config.read_bytes() if config.exists() else new_room()
-    files = ("ForeverBuddies.toc", "Core.lua", "Panel.lua", "使用说明.txt")
+    files = ("ForeverBuddies.toc", "Settings.lua", "Core.lua", "Panel.lua", "Minimap.lua", "Launcher.tga", "使用说明.txt")
     entries = {name: (addon / name).read_bytes() for name in files}
-    entries["Room.lua"] = room
+    if not args.public:
+        config = addon / "Room.lua"
+        entries["Room.lua"] = config.read_bytes() if config.exists() else new_room()
+        toc = entries["ForeverBuddies.toc"]
+        entries["ForeverBuddies.toc"] = toc.replace(b"\nSettings.lua", b"\nRoom.lua\nSettings.lua", 1)
     try:
         with ZipFile(output, "x", compression=ZIP_DEFLATED) as archive:
             for name, content in entries.items():
                 archive.writestr(f"ForeverBuddies/{name}", content)
     except FileExistsError:
         parser.exit(1, f"{output} 已存在。请沿用原包，或指定新的输出文件名。\n")
-    print(f"已生成 {output}，请把同一份 ZIP 发给所有小伙伴。")
+    print(f"已生成 {output}（{'公开版' if args.public else '小队专用版'}）。")
 
 
 if __name__ == "__main__":
